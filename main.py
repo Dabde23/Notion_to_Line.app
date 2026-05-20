@@ -1,7 +1,9 @@
 from datetime import datetime
 import streamlit as st
 import logging
-from notion_to_line_app import NotionClient, LineClient, NotionError, LineError, extract_text, group_by_tag, format_plain_text
+import notion_client 
+import line_client 
+from processor import get_final_text
 
 
 logger = logging.getLogger(__name__)
@@ -32,13 +34,11 @@ if st.button("スケジュールの取得、確認"):
             notion_token = get_secret("NOTION_TOKEN")
             notion_db_id = get_secret("NOTION_DATABASE_ID")
             
-            notion = NotionClient.setup(notion_token, notion_db_id)
+            notion = notion_client.NotionClient(notion_token, notion_db_id)
             results = notion.get_month_schedule(target_year, target_month)
 
             #データの加工
-            text_list = extract_text(results)
-            grouped = group_by_tag(text_list)
-            final_text = format_plain_text(grouped)
+            final_text = get_final_text(results)
             
             #プレビュー表示
             st.subheader("プレビュー")
@@ -46,7 +46,7 @@ if st.button("スケジュールの取得、確認"):
 
             #セッションに保存
             st.session_state["final_text"] = final_text
-    except NotionError as e:
+    except notion_client.NotionError as e:
         logger.error(f"Notionエラー: {e}", exc_info=True)
     except KeyError as e:
         logger.error(f"キーエラー: {e}", exc_info=True)
@@ -64,11 +64,11 @@ if "final_text" in st.session_state:
             with st.spinner("送信中..."):
                 line_token = get_secret("LINE_ACCESS_TOKEN")
                 line_user_id = get_secret("LINE_USER_ID")
-                line = LineClient.setup(line_token, line_user_id)
+                line = line_client.LineClient(line_token, line_user_id)
                 line.send_message(st.session_state["final_text"])
                 st.success("送信完了！")
 
-        except LineError as e:
+        except line_client.LineError as e:
             logger.error(f"Lineエラー: {e}", exc_info=True)
             st.error(f"Lineエラー")
         except KeyError as e:
