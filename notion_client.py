@@ -110,7 +110,8 @@ class NotionClient:
             raise NotionRateLimitError(response.status_code)
         elif response.status_code >= 500:
             raise NotionServerError(response.status_code)
-
+        else:
+            raise NotionError(response.status_code)
 def extract_text(results: list[dict]) ->list[ScheduleItem]:
     #Jsonから中身のデータをリスト化する
     text_list = []
