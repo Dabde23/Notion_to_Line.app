@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from dateutil.relativedelta import relativedelta
@@ -15,6 +16,19 @@ class NotionProperties(StrEnum):
     DATE = "日付"
     WORKER_COUNT = "人数"
     BILLED = "請"
+
+@dataclass
+class ScheduleItem:
+    title: str
+    tag: str
+    is_night_work: bool
+    expenses: str | None
+    day: int
+    count: int
+
+    def __post_init__(self):
+        if self.title is None or self.tag is None or self.is_night_work is None or self.day is None or self.count is None:
+            raise NotionDataError()
     
 class NotionClient:
     def __init__(self, token: str, db_id: str) -> None:
@@ -80,7 +94,8 @@ class NotionClient:
             except requests.exceptions.RequestException:
                 raise NotionTransientError()
 
-        return results
+        return extract_text(results)
+    
     @staticmethod
     def _handle_response(response):
         if response.status_code == 200:
@@ -95,6 +110,42 @@ class NotionClient:
             raise NotionRateLimitError(response.status_code)
         elif response.status_code >= 500:
             raise NotionServerError(response.status_code)
+
+def extract_text(results: list[dict]) ->list[ScheduleItem]:
+    #Jsonから中身のデータをリスト化する
+    text_list = []
+    for page in results:
+        props = page.get("properties", {})
+        if not props:
+            continue
+
+        title_info = props.get(NotionProperties.SITE_NAME, {}).get("title", None)
+        title = title_info[0].get("plain_text") if title_info else None
+
+        tag_info = props.get(NotionProperties.COMPANY, {}).get("multi_select", None)
+        tag = tag_info[0].get("name") if tag_info else None
+
+        is_night_work = props.get(NotionProperties.NIGHT_WORK, {}).get("checkbox", None)
+        
+        expenses_list = props.get(NotionProperties.EXPENSES, {}).get("rich_text", [])
+        expenses = expenses_list[0]["plain_text"] if expenses_list else None
+
+        date = props.get(NotionProperties.DATE, {}).get("date", {}).get("start", None)
+        if not date: continue
+        day = datetime.strptime(date, "%Y-%m-%d").day
+
+        count = props.get(NotionProperties.WORKER_COUNT, {}).get("number", None)
+    
+        item = ScheduleItem(
+        title=title,
+        tag=tag,
+        is_night_work=is_night_work,
+        expenses=expenses,
+        day=day,
+        count=count
+        )
+        text_list.append(item)   
+    return text_list
 
 class NotionError(Exception):
     pass
