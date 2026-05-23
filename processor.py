@@ -1,16 +1,18 @@
 from collections import defaultdict
 
+from notion_client import ScheduleItem
+
 def get_final_text(result):
     grouped_data = group_by_tag(result)
     final_text = format_plain_text(grouped_data)
     return final_text
         
-def group_by_tag(text_list: list) -> dict[str, list]:
+def group_by_tag(text_list: list[ScheduleItem]) -> dict[str, list]:
     #グルーピング
     grouped_data = defaultdict(list)
 
     for item in text_list:
-        tag = item.tag if item.tag else "その他"
+        tag = item.tag
         grouped_data[tag].append(item)
 
     return grouped_data
