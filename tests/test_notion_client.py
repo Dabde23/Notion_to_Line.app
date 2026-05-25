@@ -1,4 +1,5 @@
 from dataclasses import replace
+from unittest import result
 import pytest
 import notion_client
 import processor
@@ -8,6 +9,11 @@ from unittest.mock import patch, MagicMock
 def mock_response():
     mock = MagicMock()
     return mock
+
+@pytest.fixture
+def dummy_client():
+    client = notion_client.NotionClient("dummy_token", "dummy_db_id")
+    return client
 
 @pytest.fixture
 def base_item():
@@ -60,3 +66,26 @@ def test_500のとき_NotionConfigErrorが発生する(mock_response):
 
     with pytest.raises(notion_client.NotionServerError):
         notion_client.NotionClient._handle_response(mock_response)
+
+def test_結果が0件のとき_空のリストが返る(mock_response, dummy_client):
+    mock_response.status_code = 200
+    mock_response.json.return_value = {"results": [], "has_more": False}
+
+    with patch("requests.post", return_value=mock_response):
+        result = dummy_client.get_month_schedule(2026, 3)
+
+    assert result == []
+
+""" def test_結果が1件のとき_取得した結果が返る(mock_response, dummy_client):
+    mock_response.status_code = 200
+    mock_response.json.return_value = {"results": [
+    ], "has_more": False}
+
+    with patch("requests.post", return_value=mock_response):
+        result = dummy_client.get_month_schedule(2026, 3)
+
+    assert result == base_item """
+    
+
+
+    
