@@ -53,6 +53,8 @@ class LineClient:
         if response.status_code >= 500:
             raise LineServerError(response.status_code)
 
+#---例外クラス---
+
 class LineError(Exception):
     pass
 
