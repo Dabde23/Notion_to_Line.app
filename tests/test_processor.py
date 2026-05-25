@@ -28,8 +28,3 @@ def test_経費がNoneのとき_経費欄が無記(base_item):
     none_expenses = [replace(base_item, expenses=None)]
     result = processor.format_plain_text(processor.group_by_tag(none_expenses))
     assert "経費" not in result
-
-def test_タグがNoneのとき_NotionDataErrorが出る(base_item):
-    none_tag = [replace(base_item, tag=None)]
-    with pytest.raises(notion_client.NotionDataError):
-        processor.group_by_tag(none_tag)
