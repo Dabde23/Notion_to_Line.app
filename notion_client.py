@@ -49,12 +49,18 @@ class NotionClient:
         }
         return headers
 
-    def get_month_schedule(self, year: int, month: int) -> list[dict]:
-        #NotionからJsonを抽出する
+    def get_month_schedule(self, year, month):
+        #一連の処理を順番に呼び出す
+        self._make_query(year, month)
+        results = extract_text(self._fetch_row())
+
+        return results
+
+    def _make_query(self, year: int, month: int) -> list[dict]:
+        #クエリの作成
         target_month = datetime(year, month, 1).strftime("%Y-%m-%d")
         end_month = (datetime(year, month, 1) + relativedelta(months=1)).strftime("%Y-%m-%d")
-        results = []
-        query = {
+        self.query = {
             "filter": {
                 "and": [
                     {
@@ -79,23 +85,28 @@ class NotionClient:
             },
             "sorts": [{"property": NotionProperties.DATE, "direction": "ascending"}]
         }
+
+    def _fetch_row(self):
+        #APIから結果を取得
+        results = []
         has_more = True
         next_cursor = None
         page_count = 0
         while has_more and page_count < MAX_PAGE:
             if next_cursor:
-                query["start_cursor"] = next_cursor
+                self.query["start_cursor"] = next_cursor
             try:
-                response = requests.post(self.url, headers=self.headers, json=query, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
-                r = self._handle_response(response).json()
+                r = requests.post(self.url, headers=self.headers, json=self.query, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
+                r = self._handle_response(r).json()
                 results += r.get("results", [])
                 has_more = r.get("has_more", False)
                 page_count += 1
             except requests.exceptions.RequestException:
                 raise NotionTransientError()
 
-        return extract_text(results)
-    
+        return results
+
+
     @staticmethod
     def _handle_response(response):
         if response.status_code == 200:
@@ -112,8 +123,9 @@ class NotionClient:
             raise NotionServerError(response.status_code)
         else:
             raise NotionError(response.status_code)
+
 def extract_text(results: list[dict]) ->list[ScheduleItem]:
-    #Jsonから中身のデータをリスト化する
+    #Jsonから必要な情報をリスト化する
     text_list = []
     for page in results:
         props = page.get("properties", {})
@@ -147,6 +159,8 @@ def extract_text(results: list[dict]) ->list[ScheduleItem]:
         )
         text_list.append(item)   
     return text_list
+
+#---例外クラス---
 
 class NotionError(Exception):
     pass
