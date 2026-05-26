@@ -49,18 +49,18 @@ class NotionClient:
         }
         return headers
 
-    def get_month_schedule(self, year, month):
+    def get_month_schedule(self, year: int, month: int) -> list[ScheduleItem]:
         #一連の処理を順番に呼び出す
-        self._make_query(year, month)
-        results = extract_text(self._fetch_row())
-
+        query = self._build_query(year, month)
+        raw = self._fetch_raw(query)
+        results = extract_text(raw)
         return results
 
-    def _make_query(self, year: int, month: int) -> list[dict]:
+    def _build_query(self, year: int, month: int) -> dict:
         #クエリの作成
         target_month = datetime(year, month, 1).strftime("%Y-%m-%d")
         end_month = (datetime(year, month, 1) + relativedelta(months=1)).strftime("%Y-%m-%d")
-        self.query = {
+        query = {
             "filter": {
                 "and": [
                     {
@@ -85,8 +85,9 @@ class NotionClient:
             },
             "sorts": [{"property": NotionProperties.DATE, "direction": "ascending"}]
         }
+        return query
 
-    def _fetch_row(self):
+    def _fetch_raw(self, query: dict) -> list[dict]:
         #APIから結果を取得
         results = []
         has_more = True
@@ -94,9 +95,9 @@ class NotionClient:
         page_count = 0
         while has_more and page_count < MAX_PAGE:
             if next_cursor:
-                self.query["start_cursor"] = next_cursor
+                query["start_cursor"] = next_cursor
             try:
-                r = requests.post(self.url, headers=self.headers, json=self.query, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
+                r = requests.post(self.url, headers=self.headers, json=query, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
                 r = self._handle_response(r).json()
                 results += r.get("results", [])
                 has_more = r.get("has_more", False)
