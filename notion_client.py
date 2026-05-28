@@ -104,7 +104,6 @@ class NotionClient:
                 page_count += 1
             except requests.exceptions.RequestException:
                 raise NotionTransientError()
-
         return results
 
 
