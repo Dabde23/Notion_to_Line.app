@@ -1,8 +1,6 @@
 from dataclasses import replace
-from unittest import result
 import pytest
 import notion_client
-import processor
 from unittest.mock import patch, MagicMock
 
 @pytest.fixture
@@ -75,17 +73,11 @@ def test_結果が0件のとき_空のリストが返る(mock_response, dummy_cl
         result = dummy_client.get_month_schedule(2026, 3)
 
     assert result == []
-
-""" def test_結果が1件のとき_取得した結果が返る(mock_response, dummy_client):
-    mock_response.status_code = 200
-    mock_response.json.return_value = {"results": [
-    ], "has_more": False}
-
-    with patch("requests.post", return_value=mock_response):
-        result = dummy_client.get_month_schedule(2026, 3)
-
-    assert result == base_item """
     
+def test__build_queryに202612を渡したとき_end_monthが202701になる(dummy_client):
+    query = dummy_client._build_query(2026, 12)
+    assert query["filter"]["and"][1]["date"]["before"] == "2027-01-01"
 
-
-    
+def test__build_queryに202612を渡したとき_on_or_afterが20261201になる(dummy_client):
+    query = dummy_client._build_query(2026, 12)
+    assert query["filter"]["and"][0]["date"]["on_or_after"] == "2026-12-01"
