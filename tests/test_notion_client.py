@@ -1,8 +1,6 @@
 from dataclasses import replace
-from unittest import result
 import pytest
 import notion_client
-import processor
 from unittest.mock import patch, MagicMock
 
 @pytest.fixture
@@ -21,10 +19,24 @@ def base_item():
         title="タイトル",
         tag="タグ",
         is_night_work=False,
-        expenses="経費",
+        expenses=None,
         day=15,
         count=4
         )
+
+@pytest.fixture
+def base_json():
+    raw_json = [{"properties": {
+        "現場": {"title": [{"plain_text": "タイトル"}]},
+        "社名": {"multi_select": [{"name": "タグ"}]},
+        "夜勤": {"checkbox": False},
+        "経費": {"rich_text": []},
+        "日付": {"date": {"start": "2026-01-15"}},
+        "人数": {"number": 4}
+         }
+    }]
+        
+    return raw_json
 
 def test_タグがNoneのとき_NotionDataErrorが発生する(base_item):
     with pytest.raises(notion_client.NotionDataError):
@@ -75,17 +87,28 @@ def test_結果が0件のとき_空のリストが返る(mock_response, dummy_cl
         result = dummy_client.get_month_schedule(2026, 3)
 
     assert result == []
+    
+def test__build_queryに202612を渡したとき_end_monthが202701になる(dummy_client):
+    query = dummy_client._build_query(2026, 12)
+    assert query["filter"]["and"][1]["date"]["before"] == "2027-01-01"
 
-""" def test_結果が1件のとき_取得した結果が返る(mock_response, dummy_client):
+def test__build_queryに202612を渡したとき_on_or_afterが20261201になる(dummy_client):
+    query = dummy_client._build_query(2026, 12)
+    assert query["filter"]["and"][0]["date"]["on_or_after"] == "2026-12-01"
+
+def test_extract_textにjsonを渡したとき_必要なテキストだけを抽出したリストを作る(base_json):
+    text_list = notion_client.extract_text(base_json)
+    assert text_list[0].title == "タイトル"
+    assert text_list[0].tag == "タグ"
+    assert text_list[0].day == 15
+    assert text_list[0].is_night_work == False
+    assert text_list[0].count == 4
+
+def test_get_month_scheduleを呼び出したとき_渡したjsonから必要な値を抽出したlistを返す(dummy_client, base_json, mock_response, base_item):
     mock_response.status_code = 200
-    mock_response.json.return_value = {"results": [
-    ], "has_more": False}
+    mock_response.json.return_value = {"results": base_json, "has_more": False}
 
     with patch("requests.post", return_value=mock_response):
-        result = dummy_client.get_month_schedule(2026, 3)
+        result = dummy_client.get_month_schedule(2026, 1)
 
-    assert result == base_item """
-    
-
-
-    
+    assert result[0] == base_item
