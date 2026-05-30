@@ -42,12 +42,10 @@ def test_タグがNoneのとき_NotionDataErrorが発生する(base_item):
     with pytest.raises(notion_client.NotionDataError):
         none_tag = [replace(base_item, tag=None)]
 
-def test_200のとき_正常にレスポンスを返す(mock_response):
+def test_200のとき_例外が発生しない(mock_response):
     mock_response.status_code = 200
 
-    result = notion_client.NotionClient._handle_response(mock_response)
-
-    assert result is mock_response
+    notion_client.NotionClient._handle_response(mock_response)
 
 def test_400のとき_NotionConfigErrorが発生する(mock_response):
     mock_response.status_code = 400
@@ -96,8 +94,8 @@ def test__build_queryに202612を渡したとき_on_or_afterが20261201になる
     query = dummy_client._build_query(2026, 12)
     assert query["filter"]["and"][0]["date"]["on_or_after"] == "2026-12-01"
 
-def test_extract_textにjsonを渡したとき_必要なテキストだけを抽出したリストを作る(base_json):
-    text_list = notion_client.extract_text(base_json)
+def test__extract_itemsにjsonを渡したとき_必要なテキストだけを抽出したリストを作る(base_json):
+    text_list = notion_client.NotionClient._extract_items(base_json)
     assert text_list[0].title == "タイトル"
     assert text_list[0].tag == "タグ"
     assert text_list[0].day == 15
