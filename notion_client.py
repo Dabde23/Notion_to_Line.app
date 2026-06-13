@@ -94,13 +94,16 @@ class NotionClient:
         next_cursor = None
         page_count = 0
         while has_more and page_count < MAX_PAGE:
+            #呼び出し側のqueryを破壊しないようにコピーして使う
+            page_query = dict(query)
             if next_cursor:
-                query["start_cursor"] = next_cursor
+                page_query["start_cursor"] = next_cursor
             try:
-                r = requests.post(self.url, headers=self.headers, json=query, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
+                r = requests.post(self.url, headers=self.headers, json=page_query, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
                 r = self._handle_response(r).json()
                 results += r.get("results", [])
                 has_more = r.get("has_more", False)
+                next_cursor = r.get("next_cursor")
                 page_count += 1
             except requests.exceptions.RequestException:
                 raise NotionTransientError()

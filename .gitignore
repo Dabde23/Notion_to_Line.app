@@ -179,3 +179,9 @@ pyrightconfig.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python
 .streamlit/secrets.toml
+
+# Windows のダウンロード時に付与される代替データストリームの残骸
+*:Zone.Identifier
+
+# git リポジトリのバックアップ
+.git.bak/

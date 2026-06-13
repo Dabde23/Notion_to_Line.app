@@ -70,9 +70,13 @@ class LineClient:
 
     @staticmethod
     def _handle_response(response) -> None:
+        if response.status_code == 200:
+            return
         if response.status_code == 400:
             raise LineConfigError()
         if response.status_code == 401:
             raise LineConfigError(f"APIキーが無効です: {response.status_code}")
         if response.status_code >= 500:
             raise LineServerError(response.status_code)
+        #想定外のステータスコードを成功として扱わない
+        raise LineError(f"予期しないレスポンス: {response.status_code}")
