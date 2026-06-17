@@ -12,7 +12,7 @@ NotionのデータベースからスケジュールをLINEに送信するアプ�
 
 ### 必要なもの
 
-- Python 3.10以上
+- Python 3.11以上
 - Notion APIトークン
 - LINE Messaging APIトークン
 

@@ -48,15 +48,13 @@ if st.button("スケジュールの取得、確認"):
             st.session_state["final_text"] = final_text
     except notion_client.NotionError as e:
         logger.error(f"Notionエラー: {e}", exc_info=True)
+        st.error(f"Notionエラー: {e}")
     except KeyError as e:
         logger.error(f"キーエラー: {e}", exc_info=True)
         st.error("キーエラーが発生しました")
     except Exception as e:
         logger.error(f"エラー: {e}", exc_info=True)
-        st.error(f"エラーが発生しました")
-    finally:
-        del notion_token
-        del notion_db_id
+        st.error("エラーが発生しました")
 
 if "final_text" in st.session_state:
     if st.button("この内容で出力"):
@@ -68,17 +66,14 @@ if "final_text" in st.session_state:
                 line.send_message(st.session_state["final_text"])
                 st.success("送信完了！")
 
+            st.session_state.pop("final_text", None)
         except line_client.LineError as e:
             logger.error(f"Lineエラー: {e}", exc_info=True)
-            st.error(f"Lineエラー")
+            st.error("Lineエラー")
         except KeyError as e:
             logger.error(f"キーエラー: {e}", exc_info=True)
-            st.error(f"キーエラーが発生しました")
+            st.error("キーエラーが発生しました")
         except Exception as e:
             logger.error(f"エラー: {e}", exc_info=True)
-            st.error(f"送信エラー")
-        finally:
-            st.session_state.pop("final_text", None)
-            del line_token
-            del line_user_id
+            st.error("送信エラー")
  
