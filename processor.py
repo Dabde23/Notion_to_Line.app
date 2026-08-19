@@ -28,6 +28,8 @@ def format_plain_text(grouped_data: dict[str, list[ScheduleItem]]) -> str:
             if item.expenses:
                 line += f"\n  経費: {item.expenses}"
             lines.append(line)
+        total = sum(item.count for item in schedules)
+        lines.append(f"\n◆合計:{total}人")
         blocks.append("\n".join(lines))
 
     return "\n----------\n".join(blocks)
