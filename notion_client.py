@@ -15,6 +15,7 @@ class NotionProperties(StrEnum):
     EXPENSES = "経費"
     DATE = "日付"
     WORKER_COUNT = "人数"
+    OVERTIME = "残業"
     BILLED = "請"
 
 @dataclass
@@ -25,6 +26,7 @@ class ScheduleItem:
     expenses: str | None
     day: int
     count: int
+    overtime: float | None = None
 
     def __post_init__(self):
         if self.title is None or self.tag is None or self.is_night_work is None or self.day is None or self.count is None:
@@ -151,6 +153,8 @@ def extract_text(results: list[dict]) ->list[ScheduleItem]:
         day = datetime.strptime(date, "%Y-%m-%d").day
 
         count = props.get(NotionProperties.WORKER_COUNT, {}).get("number", None)
+
+        overtime = props.get(NotionProperties.OVERTIME, {}).get("number", None)
     
         item = ScheduleItem(
         title=title,
@@ -158,7 +162,8 @@ def extract_text(results: list[dict]) ->list[ScheduleItem]:
         is_night_work=is_night_work,
         expenses=expenses,
         day=day,
-        count=count
+        count=count,
+        overtime=overtime
         )
         text_list.append(item)   
     return text_list

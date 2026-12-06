@@ -14,6 +14,20 @@ def group_by_tag(items: list[ScheduleItem]) -> dict[str, list[ScheduleItem]]:
     return grouped
 
 
+def format_hours(hours: float) -> str:
+    # 2.0 は「2」、1.5 は「1.5」と表示する
+    return str(int(hours)) if hours == int(hours) else str(hours)
+
+
+def total_by_site(schedules: list[ScheduleItem]) -> dict[str, int]:
+    # 現場名の前後の空白は取り除いて集計する。並びは最初に出てきた順
+    totals: dict[str, int] = {}
+    for item in schedules:
+        site = item.title.strip()
+        totals[site] = totals.get(site, 0) + item.count
+    return totals
+
+
 def format_plain_text(grouped_data: dict[str, list[ScheduleItem]]) -> str:
     if not grouped_data:
         return "予定はありません"
@@ -25,11 +39,15 @@ def format_plain_text(grouped_data: dict[str, list[ScheduleItem]]) -> str:
             line = f"{item.day}日  {item.title}  {item.count}人"
             if item.is_night_work:
                 line += "（夜勤）"
+            if item.overtime:
+                line += f"  残業:{format_hours(item.overtime)}時間"
             if item.expenses:
                 line += f"\n  経費: {item.expenses}"
             lines.append(line)
         total = sum(item.count for item in schedules)
         lines.append(f"\n◆合計:{total}人")
+        for site, site_total in total_by_site(schedules).items():
+            lines.append(f"{site}:{site_total}人")
         blocks.append("\n".join(lines))
 
     return "\n----------\n".join(blocks)
