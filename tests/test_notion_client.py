@@ -1,5 +1,6 @@
 from dataclasses import replace
 import pytest
+import requests
 import notion_client
 from unittest.mock import patch, MagicMock
 
@@ -38,9 +39,43 @@ def base_json():
         
     return raw_json
 
-def test_タグがNoneのとき_NotionDataErrorが発生する(base_item):
-    with pytest.raises(notion_client.NotionDataError):
-        none_tag = [replace(base_item, tag=None)]
+def test_タグがNoneのとき_NotionMissingPropertyErrorが発生する(base_item):
+    with pytest.raises(notion_client.NotionMissingPropertyError):
+        replace(base_item, tag=None)
+
+def test_必須項目が空のとき_日付と現場と項目名がエラーメッセージに入る(base_item):
+    with pytest.raises(notion_client.NotionMissingPropertyError) as e:
+        replace(base_item, count=None)
+    assert "15日" in str(e.value)
+    assert "タイトル" in str(e.value)
+    assert "人数" in str(e.value)
+
+def test_現場名が空のとき_日付と項目名がエラーメッセージに入る(base_item):
+    with pytest.raises(notion_client.NotionMissingPropertyError) as e:
+        replace(base_item, title=None)
+    assert "15日" in str(e.value)
+    assert "現場" in str(e.value)
+
+def test_空の項目が複数あるとき_全部がエラーメッセージに入る(base_item):
+    with pytest.raises(notion_client.NotionMissingPropertyError) as e:
+        replace(base_item, tag=None, count=None)
+    assert "社名" in str(e.value)
+    assert "人数" in str(e.value)
+
+def test_残業が空でも_エラーにならない(base_item):
+    assert replace(base_item, overtime=None).overtime is None
+
+def test_extract_textで必須項目が空の行が複数あるとき_全部の行をまとめて知らせる(base_json):
+    row2 = {"properties": {**base_json[0]["properties"],
+                           "日付": {"date": {"start": "2026-01-20"}},
+                           "人数": {"number": None}}}
+    row3 = {"properties": {**base_json[0]["properties"],
+                           "日付": {"date": {"start": "2026-01-25"}},
+                           "社名": {"multi_select": []}}}
+    with pytest.raises(notion_client.NotionMissingPropertyError) as e:
+        notion_client.extract_text(base_json + [row2, row3])
+    assert "20日" in str(e.value) and "人数" in str(e.value)
+    assert "25日" in str(e.value) and "社名" in str(e.value)
 
 def test_200のとき_正常にレスポンスを返す(mock_response):
     mock_response.status_code = 200
@@ -52,8 +87,9 @@ def test_200のとき_正常にレスポンスを返す(mock_response):
 def test_400のとき_NotionConfigErrorが発生する(mock_response):
     mock_response.status_code = 400
 
-    with pytest.raises(notion_client.NotionConfigError):
+    with pytest.raises(notion_client.NotionConfigError) as e:
         notion_client.NotionClient._handle_response(mock_response)
+    assert str(e.value) != ""
 
 def test_401のとき_NotionConfigErrorが発生する(mock_response):
     mock_response.status_code = 401
@@ -61,19 +97,20 @@ def test_401のとき_NotionConfigErrorが発生する(mock_response):
     with pytest.raises(notion_client.NotionConfigError):
         notion_client.NotionClient._handle_response(mock_response)
 
-def test_404のとき_NotionConfigErrorが発生する(mock_response):
+def test_404のとき_NotionDatabaseNotFoundErrorが発生する(mock_response):
     mock_response.status_code = 404
 
-    with pytest.raises(notion_client.NotionDataError):
+    with pytest.raises(notion_client.NotionDatabaseNotFoundError) as e:
         notion_client.NotionClient._handle_response(mock_response)
+    assert isinstance(e.value, notion_client.NotionDataError)
 
-def test_429のとき_NotionConfigErrorが発生する(mock_response):
+def test_429のとき_NotionRateLimitErrorが発生する(mock_response):
     mock_response.status_code = 429
 
     with pytest.raises(notion_client.NotionRateLimitError):
         notion_client.NotionClient._handle_response(mock_response)
 
-def test_500のとき_NotionConfigErrorが発生する(mock_response):
+def test_500のとき_NotionServerErrorが発生する(mock_response):
     mock_response.status_code = 500
 
     with pytest.raises(notion_client.NotionServerError):
@@ -125,3 +162,36 @@ def test_extract_textで残業がnullのとき_Noneになりエラーになら�
 def test_extract_textで残業のプロパティが無いとき_Noneになりエラーにならない(base_json):
     assert "残業" not in base_json[0]["properties"]
     assert notion_client.extract_text(base_json)[0].overtime is None
+
+
+def test_通信エラーのとき_元の例外をつないでNotionTransientErrorが発生する(dummy_client):
+    original = requests.exceptions.ConnectionError("接続できない")
+    with patch("requests.post", side_effect=original):
+        with pytest.raises(notion_client.NotionTransientError) as e:
+            dummy_client._fetch_raw({})
+    assert e.value.__cause__ is original
+
+def test_ページ数の上限に達しても続きがあるとき_NotionPageLimitErrorが発生する(dummy_client, mock_response):
+    mock_response.status_code = 200
+    mock_response.json.return_value = {"results": [], "has_more": True, "next_cursor": "next"}
+    with patch("requests.post", return_value=mock_response) as post:
+        with pytest.raises(notion_client.NotionPageLimitError):
+            dummy_client._fetch_raw({})
+    assert post.call_count == notion_client.MAX_PAGE
+
+def test_ちょうど上限のページ数で終わるとき_エラーにならない(dummy_client, mock_response):
+    mock_response.status_code = 200
+    pages = [{"results": [{"n": i}], "has_more": i < notion_client.MAX_PAGE - 1, "next_cursor": "c"}
+             for i in range(notion_client.MAX_PAGE)]
+    mock_response.json.side_effect = pages
+    with patch("requests.post", return_value=mock_response):
+        result = dummy_client._fetch_raw({})
+    assert len(result) == notion_client.MAX_PAGE
+
+def test_トークンが空のとき_NotionConfigErrorが発生する():
+    with pytest.raises(notion_client.NotionConfigError):
+        notion_client.NotionClient("", "db")
+
+def test_データベースIDが空のとき_NotionConfigErrorが発生する():
+    with pytest.raises(notion_client.NotionConfigError):
+        notion_client.NotionClient("token", "")

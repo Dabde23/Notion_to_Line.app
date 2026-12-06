@@ -16,15 +16,15 @@ st.sidebar.header("取得設定")
 target_year = st.sidebar.number_input("年", min_value=2024, max_value=2100, value=datetime.now().year)
 target_month = st.sidebar.selectbox("月", range(1, 13), index=datetime.now().month - 1)
 def get_secret(key: str) -> str:
-    try:
-        value = st.secrets.get(key)
-        if not value:
-            raise KeyError(f" {key} が存在しません")
-        return value
-    except KeyError as e:
-        st.error(e)
-        logger.error(e)
+    # 値が無いときは、画面にエラーを出して st.stop() でスクリプトごと止める
+    # st.stop() は except Exception では捕まらない特別な例外で止めるので、呼び出し側でのエラー処理は不要
+    value = st.secrets.get(key)
+    if not value:
+        message = f"{key} が存在しません"
+        st.error(message)
+        logger.error(message)
         st.stop()
+    return value
 
 
 if st.button("スケジュールの取得、確認"):
@@ -42,16 +42,14 @@ if st.button("スケジュールの取得、確認"):
             
             #プレビュー表示
             st.subheader("プレビュー")
-            st.text_area("以下の内容を送信", value=final_text, height=300)
+            #送信されるのは final_text そのものなので、編集できないようにする
+            st.text_area("以下の内容を送信", value=final_text, height=300, disabled=True)
 
             #セッションに保存
             st.session_state["final_text"] = final_text
     except notion_client.NotionError as e:
         logger.error(f"Notionエラー: {e}", exc_info=True)
         st.error(f"Notionエラー: {e}")
-    except KeyError as e:
-        logger.error(f"キーエラー: {e}", exc_info=True)
-        st.error("キーエラーが発生しました")
     except Exception as e:
         logger.error(f"エラー: {e}", exc_info=True)
         st.error("エラーが発生しました")
@@ -70,9 +68,6 @@ if "final_text" in st.session_state:
         except line_client.LineError as e:
             logger.error(f"Lineエラー: {e}", exc_info=True)
             st.error("Lineエラー")
-        except KeyError as e:
-            logger.error(f"キーエラー: {e}", exc_info=True)
-            st.error("キーエラーが発生しました")
         except Exception as e:
             logger.error(f"エラー: {e}", exc_info=True)
             st.error("送信エラー")
