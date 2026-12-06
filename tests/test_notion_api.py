@@ -39,7 +39,7 @@ def base_json():
         
     return raw_json
 
-def test_タグがNoneのとき_NotionMissingPropertyErrorが発生する(base_item):
+def test_社名がNoneのとき_NotionMissingPropertyErrorが発生する(base_item):
     with pytest.raises(notion_api.NotionMissingPropertyError):
         replace(base_item, company=None)
 
@@ -133,7 +133,7 @@ def test__build_queryに202612を渡したとき_on_or_afterが20261201になる
     query = dummy_client._build_query(2026, 12)
     assert query["filter"]["and"][0]["date"]["on_or_after"] == "2026-12-01"
 
-def test_parse_schedulesにjsonを渡したとき_必要なテキストだけを抽出したリストを作る(base_json):
+def test_parse_schedulesにjsonを渡したとき_予定のリストを返す(base_json):
     schedules = notion_api.parse_schedules(base_json)
     assert schedules[0].site == "タイトル"
     assert schedules[0].company == "タグ"

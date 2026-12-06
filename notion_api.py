@@ -79,8 +79,8 @@ class NotionClient:
         #一連の処理を順番に呼び出す
         query = self._build_query(year, month)
         raw = self._fetch_raw(query)
-        results = parse_schedules(raw)
-        return results
+        schedules = parse_schedules(raw)
+        return schedules
 
     def _build_query(self, year: int, month: int) -> dict:
         #クエリの作成
@@ -156,11 +156,11 @@ class NotionClient:
         else:
             raise NotionError(response.status_code)
 
-def parse_schedules(results: list[dict]) ->list[ScheduleItem]:
+def parse_schedules(pages: list[dict]) ->list[ScheduleItem]:
     #Jsonから必要な情報をリスト化する
     schedules = []
     row_errors = []
-    for page in results:
+    for page in pages:
         props = page.get("properties", {})
         if not props:
             continue

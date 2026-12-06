@@ -37,8 +37,8 @@ if __name__ == "__main__":
     year = ask_int("西暦を入力", 2024, 2100)
     month = ask_int("月を入力", 1, 12)
     try:
-        results = notion.get_month_schedule(year, month)
-        final_text = processor.get_final_text(results)
+        schedules = notion.get_month_schedule(year, month)
+        final_text = processor.get_final_text(schedules)
     except  notion_api.NotionError as e:
         print(e)
         sys.exit(1)

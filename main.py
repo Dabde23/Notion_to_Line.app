@@ -35,10 +35,10 @@ if st.button("スケジュールの取得、確認"):
             notion_db_id = get_secret("NOTION_DATABASE_ID")
             
             notion = notion_api.NotionClient(notion_token, notion_db_id)
-            results = notion.get_month_schedule(target_year, target_month)
+            schedules = notion.get_month_schedule(target_year, target_month)
 
             #データの加工
-            final_text = get_final_text(results)
+            final_text = get_final_text(schedules)
             
             #プレビュー表示
             st.subheader("プレビュー")

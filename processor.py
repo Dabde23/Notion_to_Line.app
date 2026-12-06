@@ -2,8 +2,8 @@ from collections import defaultdict
 from notion_api import ScheduleItem
 
 
-def get_final_text(result: list[ScheduleItem]) -> str:
-    grouped_data = group_by_company(result)
+def get_final_text(schedules: list[ScheduleItem]) -> str:
+    grouped_data = group_by_company(schedules)
     return format_plain_text(grouped_data)
 
 
