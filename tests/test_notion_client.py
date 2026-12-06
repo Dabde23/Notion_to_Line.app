@@ -112,3 +112,16 @@ def test_get_month_scheduleを呼び出したとき_渡したjsonから必要な
         result = dummy_client.get_month_schedule(2026, 1)
 
     assert result[0] == base_item
+
+
+def test_extract_textで残業に値があるとき_残業が取り出される(base_json):
+    base_json[0]["properties"]["残業"] = {"number": 1.5}
+    assert notion_client.extract_text(base_json)[0].overtime == 1.5
+
+def test_extract_textで残業がnullのとき_Noneになりエラーにならない(base_json):
+    base_json[0]["properties"]["残業"] = {"number": None}
+    assert notion_client.extract_text(base_json)[0].overtime is None
+
+def test_extract_textで残業のプロパティが無いとき_Noneになりエラーにならない(base_json):
+    assert "残業" not in base_json[0]["properties"]
+    assert notion_client.extract_text(base_json)[0].overtime is None
