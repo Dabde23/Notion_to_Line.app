@@ -16,7 +16,9 @@ def group_by_tag(items: list[ScheduleItem]) -> dict[str, list[ScheduleItem]]:
 
 def format_hours(hours: float) -> str:
     # 2.0 は「2」、1.5 は「1.5」と表示する
-    return str(int(hours)) if hours == int(hours) else str(hours)
+    # 0.1+0.2 のような計算誤差は小数第2位で丸めて短くする
+    rounded = round(hours, 2)
+    return str(int(rounded)) if rounded == int(rounded) else str(rounded)
 
 
 def total_by_site(schedules: list[ScheduleItem]) -> dict[str, int]:
@@ -39,7 +41,7 @@ def format_plain_text(grouped_data: dict[str, list[ScheduleItem]]) -> str:
             line = f"{item.day}日  {item.title}  {item.count}人"
             if item.is_night_work:
                 line += "（夜勤）"
-            if item.overtime:
+            if item.overtime and item.overtime > 0:
                 line += f"  残業:{format_hours(item.overtime)}時間"
             if item.expenses:
                 line += f"\n  経費: {item.expenses}"

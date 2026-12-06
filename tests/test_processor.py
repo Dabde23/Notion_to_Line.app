@@ -40,7 +40,7 @@ def test_残業が小数のとき_そのまま表示される(base_item):
     assert "残業:1.5時間" in result
 
 def test_残業がNoneまたは0のとき_表示されない(base_item):
-    for value in (None, 0, 0.0):
+    for value in (None, 0, 0.0, -1):
         items = [replace(base_item, overtime=value)]
         result = processor.format_plain_text(processor.group_by_tag(items))
         assert "残業" not in result
@@ -57,7 +57,7 @@ def test_現場別の合計_同じ現場は日をまたいで合算し出現順�
         replace(base_item, title="A邸", day=6, count=2),
     ]
     result = processor.format_plain_text(processor.group_by_tag(items))
-    assert "◆合計:9人\\nA邸:6人\\nB邸:3人".replace("\\n", "\n") in result
+    assert "◆合計:9人\nA邸:6人\nB邸:3人" in result
 
 def test_現場別の合計_別の会社の同じ現場名は別に数える(base_item):
     items = [
@@ -95,3 +95,8 @@ def test_指示書の出力例と完全に一致する(base_item):
         "B邸:3人"
     )
     assert processor.get_final_text(items) == expected
+
+def test_残業が計算誤差のある値のとき_短く表示される(base_item):
+    items = [replace(base_item, expenses=None, overtime=0.1 + 0.2)]
+    result = processor.format_plain_text(processor.group_by_tag(items))
+    assert "残業:0.3時間" in result
