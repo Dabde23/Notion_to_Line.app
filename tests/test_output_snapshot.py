@@ -1,11 +1,11 @@
 import processor
-import notion_client
+import notion_api
 
 
-def _item(tag, title, day, count, night=False, expenses=None, overtime=None):
-    return notion_client.ScheduleItem(
-        title=title,
-        tag=tag,
+def _item(company, site, day, count, night=False, expenses=None, overtime=None):
+    return notion_api.ScheduleItem(
+        site=site,
+        company=company,
         is_night_work=night,
         expenses=expenses,
         day=day,

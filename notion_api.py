@@ -20,8 +20,8 @@ class NotionProperties(StrEnum):
 
 @dataclass
 class ScheduleItem:
-    title: str
-    tag: str
+    site: str
+    company: str
     is_night_work: bool
     expenses: str | None
     day: int
@@ -31,8 +31,8 @@ class ScheduleItem:
     def __post_init__(self):
         # 必須の項目のうち空のものを集め、どの行の何が空かが分かるメッセージにする
         required = {
-            NotionProperties.SITE_NAME: self.title,
-            NotionProperties.COMPANY: self.tag,
+            NotionProperties.SITE_NAME: self.site,
+            NotionProperties.COMPANY: self.company,
             NotionProperties.NIGHT_WORK: self.is_night_work,
             NotionProperties.DATE: self.day,
             NotionProperties.WORKER_COUNT: self.count,
@@ -46,12 +46,15 @@ class ScheduleItem:
         where = []
         if self.day is not None:
             where.append(f"{self.day}日")
-        if self.title is not None:
-            where.append(f"現場「{self.title}」")
-        if self.tag is not None:
-            where.append(f"社名「{self.tag}」")
+        if self.site is not None:
+            where.append(f"現場「{self.site}」")
+        if self.company is not None:
+            where.append(f"社名「{self.company}」")
         names = "・".join(f"「{name}」" for name in empty)
-        return f"{' '.join(where)} の{names}が空です" if where else f"{names}が空です"
+        if where:
+            return f"{' '.join(where)} の{names}が空です"
+        else:
+            return f"{names}が空です"
     
 class NotionClient:
     def __init__(self, token: str, db_id: str) -> None:
@@ -76,7 +79,7 @@ class NotionClient:
         #一連の処理を順番に呼び出す
         query = self._build_query(year, month)
         raw = self._fetch_raw(query)
-        results = extract_text(raw)
+        results = parse_schedules(raw)
         return results
 
     def _build_query(self, year: int, month: int) -> dict:
@@ -153,20 +156,20 @@ class NotionClient:
         else:
             raise NotionError(response.status_code)
 
-def extract_text(results: list[dict]) ->list[ScheduleItem]:
+def parse_schedules(results: list[dict]) ->list[ScheduleItem]:
     #Jsonから必要な情報をリスト化する
-    text_list = []
+    schedules = []
     row_errors = []
     for page in results:
         props = page.get("properties", {})
         if not props:
             continue
 
-        title_info = props.get(NotionProperties.SITE_NAME, {}).get("title", None)
-        title = title_info[0].get("plain_text") if title_info else None
+        site_info = props.get(NotionProperties.SITE_NAME, {}).get("title", None)
+        site = site_info[0].get("plain_text") if site_info else None
 
-        tag_info = props.get(NotionProperties.COMPANY, {}).get("multi_select", None)
-        tag = tag_info[0].get("name") if tag_info else None
+        company_info = props.get(NotionProperties.COMPANY, {}).get("multi_select", None)
+        company = company_info[0].get("name") if company_info else None
 
         is_night_work = props.get(NotionProperties.NIGHT_WORK, {}).get("checkbox", None)
         
@@ -183,8 +186,8 @@ def extract_text(results: list[dict]) ->list[ScheduleItem]:
     
         try:
             item = ScheduleItem(
-            title=title,
-            tag=tag,
+            site=site,
+            company=company,
             is_night_work=is_night_work,
             expenses=expenses,
             day=day,
@@ -195,10 +198,10 @@ def extract_text(results: list[dict]) ->list[ScheduleItem]:
             #1件で止めず、空の行を全部集めてまとめて知らせる
             row_errors.append(str(e))
             continue
-        text_list.append(item)
+        schedules.append(item)
     if row_errors:
         raise NotionMissingPropertyError("\n".join(row_errors))
-    return text_list
+    return schedules
 
 #---例外クラス---
 

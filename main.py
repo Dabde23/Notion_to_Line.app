@@ -1,7 +1,7 @@
 from datetime import datetime
 import streamlit as st
 import logging
-import notion_client 
+import notion_api 
 import line_client 
 from processor import get_final_text
 
@@ -34,7 +34,7 @@ if st.button("スケジュールの取得、確認"):
             notion_token = get_secret("NOTION_TOKEN")
             notion_db_id = get_secret("NOTION_DATABASE_ID")
             
-            notion = notion_client.NotionClient(notion_token, notion_db_id)
+            notion = notion_api.NotionClient(notion_token, notion_db_id)
             results = notion.get_month_schedule(target_year, target_month)
 
             #データの加工
@@ -47,7 +47,7 @@ if st.button("スケジュールの取得、確認"):
 
             #セッションに保存
             st.session_state["final_text"] = final_text
-    except notion_client.NotionError as e:
+    except notion_api.NotionError as e:
         logger.error(f"Notionエラー: {e}", exc_info=True)
         st.error(f"Notionエラー: {e}")
     except Exception as e:

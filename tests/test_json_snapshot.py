@@ -1,4 +1,4 @@
-import notion_client
+import notion_api
 import processor
 
 
@@ -50,5 +50,5 @@ def test_NotionのJSONから最終テキストまでの出力全体が変わら�
         "C団地:5人\n"
         "D邸:1人"
     )
-    items = notion_client.extract_text(results)
+    items = notion_api.parse_schedules(results)
     assert processor.get_final_text(items) == expected

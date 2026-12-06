@@ -1,7 +1,7 @@
 import sys
 import dotenv
 import os
-import notion_client
+import notion_api
 import line_client
 import processor
 
@@ -25,8 +25,8 @@ def ask_int(prompt: str, min_value: int, max_value: int) -> int:
 
 if __name__ == "__main__":
     try:
-        notion = notion_client.NotionClient(os.getenv("NOTION_TOKEN"), os.getenv("NOTION_DATABASE_ID"))
-    except notion_client.NotionError as e:
+        notion = notion_api.NotionClient(os.getenv("NOTION_TOKEN"), os.getenv("NOTION_DATABASE_ID"))
+    except notion_api.NotionError as e:
         print(e)
         sys.exit(1)
     try:
@@ -39,7 +39,7 @@ if __name__ == "__main__":
     try:
         results = notion.get_month_schedule(year, month)
         final_text = processor.get_final_text(results)
-    except  notion_client.NotionError as e:
+    except  notion_api.NotionError as e:
         print(e)
         sys.exit(1)
 
