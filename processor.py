@@ -1,16 +1,16 @@
 from collections import defaultdict
-from notion_client import ScheduleItem
+from notion_api import ScheduleItem
 
 
-def get_final_text(result: list[ScheduleItem]) -> str:
-    grouped_data = group_by_tag(result)
+def get_final_text(schedules: list[ScheduleItem]) -> str:
+    grouped_data = group_by_company(schedules)
     return format_plain_text(grouped_data)
 
 
-def group_by_tag(items: list[ScheduleItem]) -> dict[str, list[ScheduleItem]]:
+def group_by_company(items: list[ScheduleItem]) -> dict[str, list[ScheduleItem]]:
     grouped: dict[str, list[ScheduleItem]] = defaultdict(list)
     for item in items:
-        grouped[item.tag].append(item)
+        grouped[item.company].append(item)
     return grouped
 
 
@@ -25,7 +25,7 @@ def total_by_site(schedules: list[ScheduleItem]) -> dict[str, int]:
     # 現場名の前後の空白は取り除いて集計する。並びは最初に出てきた順
     totals: dict[str, int] = {}
     for item in schedules:
-        site = item.title.strip()
+        site = item.site.strip()
         totals[site] = totals.get(site, 0) + item.count
     return totals
 
@@ -38,7 +38,7 @@ def format_plain_text(grouped_data: dict[str, list[ScheduleItem]]) -> str:
     for company, schedules in grouped_data.items():
         lines = [f"■ {company}"]
         for item in schedules:
-            line = f"{item.day}日  {item.title}  {item.count}人"
+            line = f"{item.day}日  {item.site}  {item.count}人"
             if item.is_night_work:
                 line += "（夜勤）"
             if item.overtime and item.overtime > 0:
