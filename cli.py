@@ -6,6 +6,23 @@ import line_client
 import processor
 
 dotenv.load_dotenv()
+
+
+def ask_int(prompt: str, min_value: int, max_value: int) -> int:
+    #数字以外や範囲外のときは、理由を表示して聞き直す
+    while True:
+        text = input(prompt)
+        try:
+            value = int(text)
+        except ValueError:
+            print("数字で入力してください")
+            continue
+        if value < min_value or value > max_value:
+            print(f"{min_value}から{max_value}の間で入力してください")
+            continue
+        return value
+
+
 if __name__ == "__main__":
     try:
         notion = notion_client.NotionClient(os.getenv("NOTION_TOKEN"), os.getenv("NOTION_DATABASE_ID"))
@@ -17,8 +34,8 @@ if __name__ == "__main__":
     except line_client.LineError as e:
         print(e)
         sys.exit(1)    
-    year = int(input("西暦を入力"))
-    month = int(input("月を入力"))
+    year = ask_int("西暦を入力", 2024, 2100)
+    month = ask_int("月を入力", 1, 12)
     try:
         results = notion.get_month_schedule(year, month)
         final_text = processor.get_final_text(results)

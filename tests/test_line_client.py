@@ -50,3 +50,17 @@ def test_500のとき_LineServerErrorが発生する(mock_response):
 
 
 
+
+def test_400のとき_エラーメッセージが空でない(mock_response):
+    mock_response.status_code = 400
+
+    with pytest.raises(line_client.LineConfigError) as e:
+        line_client.LineClient._handle_response(mock_response)
+    assert str(e.value) != ""
+
+def test_通信エラーのとき_元の例外をつないでLineTransientErrorが発生する(dummy_client):
+    original = requests.exceptions.ConnectionError("接続できない")
+    with patch("requests.post", side_effect=original):
+        with pytest.raises(line_client.LineTransientError) as e:
+            dummy_client.send_message("a")
+    assert e.value.__cause__ is original

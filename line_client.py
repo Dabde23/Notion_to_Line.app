@@ -65,15 +65,15 @@ class LineClient:
                 timeout=(CONNECT_TIMEOUT, READ_TIMEOUT)
             )
             self._handle_response(r)
-        except requests.RequestException:
-            raise LineTransientError()
+        except requests.RequestException as e:
+            raise LineTransientError() from e
 
     @staticmethod
     def _handle_response(response) -> None:
         if response.status_code == 200:
             return
         if response.status_code == 400:
-            raise LineConfigError()
+            raise LineConfigError(f"リクエストが不正です: {response.status_code}")
         if response.status_code == 401:
             raise LineConfigError(f"APIキーが無効です: {response.status_code}")
         if response.status_code >= 500:

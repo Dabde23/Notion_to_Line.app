@@ -29,17 +29,38 @@ class ScheduleItem:
     overtime: float | None = None
 
     def __post_init__(self):
-        if self.title is None or self.tag is None or self.is_night_work is None or self.day is None or self.count is None:
-            raise NotionDataError()
+        # 必須の項目のうち空のものを集め、どの行の何が空かが分かるメッセージにする
+        required = {
+            NotionProperties.SITE_NAME: self.title,
+            NotionProperties.COMPANY: self.tag,
+            NotionProperties.NIGHT_WORK: self.is_night_work,
+            NotionProperties.DATE: self.day,
+            NotionProperties.WORKER_COUNT: self.count,
+        }
+        empty = [name for name, value in required.items() if value is None]
+        if empty:
+            raise NotionMissingPropertyError(self._describe_row(empty))
+
+    def _describe_row(self, empty: list[str]) -> str:
+        # 日付が空なら日付の部分は省く。現場名が空なら現場の部分を省く
+        where = []
+        if self.day is not None:
+            where.append(f"{self.day}日")
+        if self.title is not None:
+            where.append(f"現場「{self.title}」")
+        if self.tag is not None:
+            where.append(f"社名「{self.tag}」")
+        names = "・".join(f"「{name}」" for name in empty)
+        return f"{' '.join(where)} の{names}が空です" if where else f"{names}が空です"
     
 class NotionClient:
     def __init__(self, token: str, db_id: str) -> None:
-        self.token = token
         if not token:
             raise NotionConfigError("トークンが見つかりません")
-        self.db_id = db_id
         if not db_id:
             raise NotionConfigError("データベースIDが見つかりません")
+        self.token = token
+        self.db_id = db_id
         self.url = f"https://api.notion.com/v1/databases/{db_id}/query"
         self.headers = self._make_headers()
     
@@ -101,14 +122,17 @@ class NotionClient:
             if next_cursor:
                 page_query["start_cursor"] = next_cursor
             try:
-                r = requests.post(self.url, headers=self.headers, json=page_query, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
-                r = self._handle_response(r).json()
-                results += r.get("results", [])
-                has_more = r.get("has_more", False)
-                next_cursor = r.get("next_cursor")
+                response = requests.post(self.url, headers=self.headers, json=page_query, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
+                data = self._handle_response(response).json()
+                results += data.get("results", [])
+                has_more = data.get("has_more", False)
+                next_cursor = data.get("next_cursor")
                 page_count += 1
-            except requests.exceptions.RequestException:
-                raise NotionTransientError()
+            except requests.exceptions.RequestException as e:
+                raise NotionTransientError() from e
+        #上限に達しても続きがあるなら、一部だけの結果を正常として返さない
+        if has_more:
+            raise NotionPageLimitError(MAX_PAGE)
         return results
 
 
@@ -117,11 +141,11 @@ class NotionClient:
         if response.status_code == 200:
             return response
         elif response.status_code == 400:
-            raise NotionConfigError()
+            raise NotionConfigError(f"リクエストが不正です: {response.status_code}")
         elif response.status_code == 401:
             raise NotionConfigError(f"無効なAPIキー: {response.status_code}")
         elif response.status_code == 404:
-            raise NotionDataError(response.status_code)
+            raise NotionDatabaseNotFoundError(response.status_code)
         elif response.status_code == 429:
             raise NotionRateLimitError(response.status_code)
         elif response.status_code >= 500:
@@ -132,6 +156,7 @@ class NotionClient:
 def extract_text(results: list[dict]) ->list[ScheduleItem]:
     #Jsonから必要な情報をリスト化する
     text_list = []
+    row_errors = []
     for page in results:
         props = page.get("properties", {})
         if not props:
@@ -156,16 +181,23 @@ def extract_text(results: list[dict]) ->list[ScheduleItem]:
 
         overtime = props.get(NotionProperties.OVERTIME, {}).get("number", None)
     
-        item = ScheduleItem(
-        title=title,
-        tag=tag,
-        is_night_work=is_night_work,
-        expenses=expenses,
-        day=day,
-        count=count,
-        overtime=overtime
-        )
-        text_list.append(item)   
+        try:
+            item = ScheduleItem(
+            title=title,
+            tag=tag,
+            is_night_work=is_night_work,
+            expenses=expenses,
+            day=day,
+            count=count,
+            overtime=overtime
+            )
+        except NotionMissingPropertyError as e:
+            #1件で止めず、空の行を全部集めてまとめて知らせる
+            row_errors.append(str(e))
+            continue
+        text_list.append(item)
+    if row_errors:
+        raise NotionMissingPropertyError("\n".join(row_errors))
     return text_list
 
 #---例外クラス---
@@ -177,12 +209,21 @@ class NotionConfigError(NotionError):
     pass
 
 class NotionDataError(NotionError):
-    def __init__(self, status_code: int | None = None):
+    """Notion側のデータの問題。意味ごとに下の子クラスに分ける"""
+    pass
+
+class NotionDatabaseNotFoundError(NotionDataError):
+    def __init__(self, status_code: int):
         self.status_code = status_code
-        if self.status_code is not None:
-            super().__init__(f"データベースが存在しないかIDが間違っています: {status_code}")
-        else:
-            super().__init__("プロパティが存在しません")
+        super().__init__(f"データベースが存在しないかIDが間違っています: {status_code}")
+
+class NotionMissingPropertyError(NotionDataError):
+    """必須のプロパティが空の行がある（メッセージに行と項目を入れる）"""
+    pass
+
+class NotionPageLimitError(NotionDataError):
+    def __init__(self, max_page: int):
+        super().__init__(f"データが多すぎて全件を取得できませんでした（{max_page}ページで打ち切り）")
 
 class NotionTransientError(NotionError):
     def __init__(self,status_code: int | None = None, message: str | None = "接続エラー"):
